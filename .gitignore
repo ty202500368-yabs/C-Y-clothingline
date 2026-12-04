@@ -1,0 +1,18 @@
+# Environment & Secrets
+.env
+backend/.env
+frontend/.env
+
+# Frontend Dependencies & Build Output
+frontend/node_modules/
+frontend/dist/
+
+# Uploaded Product Media
+backend/public/uploads/
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+
+# Backend runtime cache & dev mail logs
+backend/storage/
