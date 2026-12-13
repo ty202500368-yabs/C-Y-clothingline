@@ -46,6 +46,27 @@ final class Database
             }
         }
 
+        if ($sslCa === '' && ($sslMode === 'required' || $sslMode === 'require')) {
+            $candidates = [
+                '/etc/ssl/certs/ca-certificates.crt',
+                '/etc/pki/tls/certs/ca-bundle.crt',
+                '/etc/ssl/cert.pem',
+                'C:/xampp/apache/bin/curl-ca-bundle.crt',
+            ];
+            if (function_exists('openssl_get_cert_locations')) {
+                $locs = openssl_get_cert_locations();
+                if (!empty($locs['default_cert_file'])) {
+                    array_unshift($candidates, (string) $locs['default_cert_file']);
+                }
+            }
+            foreach ($candidates as $candidate) {
+                if ($candidate !== '' && is_file($candidate)) {
+                    $sslCa = $candidate;
+                    break;
+                }
+            }
+        }
+
         if ($sslCa !== '' && defined('PDO::MYSQL_ATTR_SSL_CA')) {
             $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
             if (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
