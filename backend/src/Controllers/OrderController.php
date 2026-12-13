@@ -22,7 +22,7 @@ final class OrderController
 
     public function checkout(Request $request): void
     {
-        $user = $this->auth->optionalUser($request);
+        $user = $this->auth->requireUser($request);
         $order = $this->orderService->checkout($user, $request->guestToken(), $request->body);
 
         Response::created(['order' => $order], 'Order placed successfully.');

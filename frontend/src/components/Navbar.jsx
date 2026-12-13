@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, ShoppingBag, User, X } from 'lucide-react';
+import { Menu, Moon, ShoppingBag, Sun, User, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { formatPeso } from '../utils/currency';
 
 export function Navbar() {
-  const { user, cart, setCartOpen } = useStore();
+  const { user, cart, setCartOpen, shippingConfig, theme, toggleTheme } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -15,7 +16,8 @@ export function Navbar() {
   return (
     <>
       <div className="announcement-bar">
-        C&amp;Y CLOTHINGLINE — DROP 01 NOW LIVE · FREE SHIPPING OVER ₱3,000
+        C&amp;Y CLOTHINGLINE — DROP 01 NOW LIVE · FREE SHIPPING OVER{' '}
+        {formatPeso(shippingConfig.free_threshold)}
       </div>
       <header className="navbar">
         <div className="container navbar-inner">
@@ -46,6 +48,16 @@ export function Navbar() {
           </nav>
 
           <div className="nav-actions">
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
             <Link to="/account" className="btn-ghost nav-account-btn" aria-label="Account">
               <User size={18} />
               <span className="nav-account-label">
@@ -78,6 +90,14 @@ export function Navbar() {
                 {user ? `Account (${user.name.split(' ')[0]})` : 'Sign In / Register'}
               </NavLink>
               {user?.role === 'admin' && <NavLink to="/admin">Admin Console</NavLink>}
+              <button
+                type="button"
+                className="mobile-theme-row"
+                onClick={toggleTheme}
+              >
+                <span>Appearance: {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
             </div>
           </nav>
         )}

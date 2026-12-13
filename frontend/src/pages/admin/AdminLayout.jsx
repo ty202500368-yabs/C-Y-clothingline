@@ -52,6 +52,9 @@ export function AdminLayout() {
         <NavLink to="/admin/orders" className={({ isActive }) => `pill ${isActive ? 'active' : ''}`}>
           Orders &amp; Fulfillment
         </NavLink>
+        <NavLink to="/admin/users" className={({ isActive }) => `pill ${isActive ? 'active' : ''}`}>
+          Users
+        </NavLink>
       </nav>
 
       <Outlet />

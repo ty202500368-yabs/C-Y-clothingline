@@ -112,7 +112,7 @@ final class AuthController
 
         $userId = (int) $userRow['id'];
         if ($userRow['email_verified_at'] === null) {
-            $otpMeta = $this->otpService->sendCode($userId, $email, (string) $userRow['name'], 'register');
+            $otpMeta = $this->otpService->sendCode($userId, $email, (string) $userRow['name'], 'register', true);
             Response::ok([
                 'requires_verification' => true,
                 'challenge_token' => $this->issueChallengeToken($userId, $email, 'register'),
@@ -120,7 +120,7 @@ final class AuthController
                 'purpose' => 'register',
                 'delivery' => $otpMeta['delivery'],
                 'expires_in_seconds' => $otpMeta['expires_in_seconds'],
-            ], 'Email verification required. Code sent to your email.');
+            ], 'Email verification required. Check your inbox for the active code.');
         }
 
         $this->completeAuthenticatedResponse($userId, $request->guestToken(), 'Signed in successfully.');
@@ -179,7 +179,7 @@ final class AuthController
         }
 
         if ($this->otpOnGoogle) {
-            $otpMeta = $this->otpService->sendCode($userId, $googleUser['email'], $userName, 'login_otp');
+            $otpMeta = $this->otpService->sendCode($userId, $googleUser['email'], $userName, 'login_otp', true);
             Response::ok([
                 'requires_verification' => true,
                 'challenge_token' => $this->issueChallengeToken($userId, $googleUser['email'], 'login_otp'),

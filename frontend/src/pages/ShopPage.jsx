@@ -14,6 +14,7 @@ export function ShopPage() {
   const activeSize = searchParams.get('size') || '';
   const activeSort = searchParams.get('sort') || 'newest';
   const searchQuery = searchParams.get('q') || '';
+  const activePage = Math.max(1, Number(searchParams.get('page') || 1));
 
   const [searchDraft, setSearchDraft] = useState(searchQuery);
   const [products, setProducts] = useState([]);
@@ -35,6 +36,7 @@ export function ShopPage() {
     if (activeSize) params.set('size', activeSize);
     if (activeSort) params.set('sort', activeSort);
     if (searchQuery) params.set('q', searchQuery);
+    if (activePage > 1) params.set('page', String(activePage));
 
     apiRequest(`/api/products?${params.toString()}`)
       .then((data) => {
@@ -57,7 +59,7 @@ export function ShopPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeCategory, activeSize, activeSort, searchQuery]);
+  }, [activeCategory, activeSize, activeSort, searchQuery, activePage]);
 
   const updateParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -65,6 +67,9 @@ export function ShopPage() {
       next.set(key, value);
     } else {
       next.delete(key);
+    }
+    if (key !== 'page') {
+      next.delete('page');
     }
     setSearchParams(next);
   };
@@ -172,11 +177,37 @@ export function ShopPage() {
           </button>
         </div>
       ) : (
-        <div className="product-grid">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="product-grid">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+
+          {pagination.total_pages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, marginTop: 32 }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={activePage <= 1}
+                onClick={() => updateParam('page', activePage > 2 ? String(activePage - 1) : '')}
+              >
+                Previous
+              </button>
+              <span className="eyebrow">
+                Page {pagination.page} of {pagination.total_pages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={activePage >= pagination.total_pages}
+                onClick={() => updateParam('page', String(activePage + 1))}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

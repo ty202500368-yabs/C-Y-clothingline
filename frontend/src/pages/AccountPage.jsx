@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useStore } from '../context/StoreContext';
 import { formatPeso } from '../utils/currency';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
+import { PasswordInput } from '../components/PasswordInput';
 
 const EMPTY_ADDRESS = {
   label: 'Home',
@@ -20,6 +21,11 @@ const EMPTY_ADDRESS = {
 
 export function AccountPage() {
   const { user, login, register, loginWithGoogle, verifyEmailCode, resendEmailCode, logout, showToast, confirm } = useStore();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const rawRedirect = searchParams.get('redirect') || '';
+  const redirectTarget = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '';
 
   const [mode, setMode] = useState('login');
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', phone: '' });
@@ -51,6 +57,8 @@ export function AccountPage() {
       if (result?.requires_verification) {
         setOtpChallenge(result);
         setOtpCode('');
+      } else if (redirectTarget) {
+        navigate(redirectTarget);
       }
     } catch (err) {
       setAuthError(err.message);
@@ -67,6 +75,8 @@ export function AccountPage() {
       if (result?.requires_verification) {
         setOtpChallenge(result);
         setOtpCode('');
+      } else if (redirectTarget) {
+        navigate(redirectTarget);
       }
     } catch (err) {
       setAuthError(err.message);
@@ -84,6 +94,9 @@ export function AccountPage() {
       await verifyEmailCode(otpChallenge.challenge_token, otpCode);
       setOtpChallenge(null);
       setOtpCode('');
+      if (redirectTarget) {
+        navigate(redirectTarget);
+      }
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -254,6 +267,12 @@ export function AccountPage() {
             </button>
           </div>
 
+          {redirectTarget && (
+            <div className="alert" style={{ fontSize: 13 }}>
+              Please sign in or create an account first to continue.
+            </div>
+          )}
+
           {authError && <div className="alert alert-error">{authError}</div>}
 
           <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 14 }}>
@@ -295,12 +314,11 @@ export function AccountPage() {
 
             <div className="field">
               <label htmlFor="auth_password">Password</label>
-              <input
+              <PasswordInput
                 id="auth_password"
-                type="password"
-                className="input"
                 required
                 minLength={8}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={authForm.password}
                 onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
               />

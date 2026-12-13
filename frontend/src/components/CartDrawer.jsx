@@ -2,19 +2,20 @@ import { useNavigate } from 'react-router-dom';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { ProductImage } from './ProductImage';
-import { FREE_SHIPPING_THRESHOLD, formatPeso } from '../utils/currency';
+import { formatPeso } from '../utils/currency';
 
 export function CartDrawer() {
-  const { cart, cartOpen, setCartOpen, updateCartItem, removeCartItem, showToast, confirm } = useStore();
+  const { user, cart, cartOpen, setCartOpen, updateCartItem, removeCartItem, showToast, confirm, shippingConfig } = useStore();
   const navigate = useNavigate();
 
   if (!cartOpen) {
     return null;
   }
 
+  const freeThreshold = Number(shippingConfig?.free_threshold ?? 3000);
   const subtotal = parseFloat(cart?.subtotal || '0');
-  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const progress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
+  const remaining = Math.max(0, freeThreshold - subtotal);
+  const progress = freeThreshold > 0 ? Math.min(100, (subtotal / freeThreshold) * 100) : 100;
 
   const handleRemove = async (item) => {
     const ok = await confirm({
@@ -167,7 +168,21 @@ export function CartDrawer() {
             <button
               type="button"
               className="btn btn-full"
-              onClick={() => {
+              onClick={async () => {
+                if (!user) {
+                  const goSignIn = await confirm({
+                    eyebrow: 'Account Required',
+                    title: 'Sign in before checking out',
+                    message: 'Please sign in or create an account to place your order. Your bag items will stay saved.',
+                    confirmLabel: 'Sign In / Register',
+                    cancelLabel: 'Continue Shopping',
+                  });
+                  if (goSignIn) {
+                    setCartOpen(false);
+                    navigate('/account?redirect=/checkout');
+                  }
+                  return;
+                }
                 setCartOpen(false);
                 navigate('/checkout');
               }}

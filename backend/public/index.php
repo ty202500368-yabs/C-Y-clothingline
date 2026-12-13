@@ -47,9 +47,21 @@ spl_autoload_register(static function (string $class): void {
 $config = require dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/config/database.php';
 
-// CORS Headers
-$corsOrigin = (string) ($config['cors']['origin'] ?? '*');
-header('Access-Control-Allow-Origin: ' . $corsOrigin);
+// CORS Headers (supports comma-separated allowlist in CORS_ORIGIN)
+$rawCors = trim((string) ($config['cors']['origin'] ?? '*'));
+$requestOrigin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
+if ($rawCors === '*') {
+    header('Access-Control-Allow-Origin: *');
+} else {
+    $allowedOrigins = array_values(array_filter(array_map('trim', explode(',', $rawCors))));
+    if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
+        header('Access-Control-Allow-Origin: ' . $requestOrigin);
+        header('Vary: Origin');
+    } elseif ($allowedOrigins !== []) {
+        header('Access-Control-Allow-Origin: ' . $allowedOrigins[0]);
+        header('Vary: Origin');
+    }
+}
 header('Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Guest-Token');
 header('Access-Control-Max-Age: 86400');
@@ -61,6 +73,14 @@ if ($request->method === 'OPTIONS') {
 }
 
 try {
+    $jwtSecret = trim((string) ($config['jwt']['secret'] ?? ''));
+    if (
+        empty($config['debug']) &&
+        ($jwtSecret === '' || $jwtSecret === 'dev-change-this-secret-key-in-production')
+    ) {
+        Response::error('Server configuration error: JWT_SECRET must be set in production.', 500);
+    }
+
     $pdo = Database::connection($config['db']);
 
     $auth = new AuthMiddleware($pdo, (string) $config['jwt']['secret']);
@@ -89,7 +109,7 @@ try {
     $categoryController = new CategoryController($pdo);
     $productController = new ProductController($pdo);
     $storeSettingsService = new StoreSettingsService($pdo);
-    $storefrontController = new StorefrontController($storeSettingsService);
+    $storefrontController = new StorefrontController($storeSettingsService, $config['shipping']);
     $cartController = new CartController($auth, $cartService);
     $addressController = new AddressController($pdo, $auth);
     $orderController = new OrderController($pdo, $auth, $orderService);
@@ -113,6 +133,7 @@ try {
 
     // Storefront Catalog & Settings
     $router->get('/api/storefront/hero', static fn (Request $r) => $storefrontController->hero($r));
+    $router->get('/api/storefront/config', static fn (Request $r) => $storefrontController->hero($r));
     $router->get('/api/categories', static fn (Request $r) => $categoryController->index($r));
     $router->get('/api/products', static fn (Request $r) => $productController->index($r));
     $router->get('/api/products/{slug}', static fn (Request $r, array $p) => $productController->show($r, $p));
@@ -149,6 +170,11 @@ try {
     $router->get('/api/admin/orders', static fn (Request $r) => $adminController->orders($r));
     $router->get('/api/admin/orders/{id}', static fn (Request $r, array $p) => $adminController->orderDetail($r, $p));
     $router->patch('/api/admin/orders/{id}/status', static fn (Request $r, array $p) => $adminController->updateOrderStatus($r, $p));
+    $router->get('/api/admin/users', static fn (Request $r) => $adminController->users($r));
+    $router->post('/api/admin/users', static fn (Request $r) => $adminController->createUser($r));
+    $router->patch('/api/admin/users/{id}', static fn (Request $r, array $p) => $adminController->updateUser($r, $p));
+    $router->patch('/api/admin/users/{id}/role', static fn (Request $r, array $p) => $adminController->updateUserRole($r, $p));
+    $router->delete('/api/admin/users/{id}', static fn (Request $r, array $p) => $adminController->deleteUser($r, $p));
 
     $router->dispatch($request);
 } catch (ApiException $e) {

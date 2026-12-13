@@ -195,7 +195,7 @@ export function AdminOverviewPage() {
               borderRadius: 'var(--radius-sm)',
               border: '1px solid var(--border)',
               overflow: 'hidden',
-              background: 'linear-gradient(160deg, #ede7dd 0%, #e0d6c8 56%, #cbbba7 100%)',
+              background: 'var(--hero-gradient)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

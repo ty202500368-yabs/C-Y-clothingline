@@ -32,7 +32,7 @@ final class OrderService
 
         $guestEmail = null;
         if ($userId === null) {
-            $guestEmail = trim((string) ($input['guest_email'] ?? ''));
+            $guestEmail = strtolower(trim((string) ($input['guest_email'] ?? '')));
             if (!filter_var($guestEmail, FILTER_VALIDATE_EMAIL)) {
                 throw new ApiException('A valid guest_email is required for guest checkout.', 422);
             }
@@ -140,8 +140,8 @@ final class OrderService
             }
 
             $subtotal = round($subtotal, 2);
-            $freeThreshold = (float) ($this->shippingConfig['free_threshold'] ?? 100.00);
-            $flatRate = (float) ($this->shippingConfig['flat_rate'] ?? 8.00);
+            $freeThreshold = (float) ($this->shippingConfig['free_threshold'] ?? 3000.00);
+            $flatRate = (float) ($this->shippingConfig['flat_rate'] ?? 150.00);
             $shippingFee = ($subtotal >= $freeThreshold) ? 0.00 : $flatRate;
             $discountAmount = 0.00;
             $totalAmount = round($subtotal + $shippingFee - $discountAmount, 2);

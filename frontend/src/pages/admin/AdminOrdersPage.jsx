@@ -11,6 +11,8 @@ export function AdminOrdersPage() {
   const [searchParams] = useSearchParams();
 
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, total_pages: 1 });
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -26,12 +28,18 @@ export function AdminOrdersPage() {
   const loadOrders = useCallback(() => {
     setLoading(true);
     setError('');
-    const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+    const params = new URLSearchParams();
+    if (statusFilter) params.set('status', statusFilter);
+    if (page > 1) params.set('page', String(page));
+    const qs = params.toString() ? `?${params.toString()}` : '';
     apiRequest(`/api/admin/orders${qs}`)
-      .then((res) => setOrders(res.orders || []))
+      .then((res) => {
+        setOrders(res.orders || []);
+        setPagination(res.pagination || { page: 1, total: 0, total_pages: 1 });
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   useEffect(() => {
     loadOrders();
@@ -118,7 +126,10 @@ export function AdminOrdersPage() {
             type="button"
             className={`pill ${statusFilter === st ? 'active' : ''}`}
             style={{ textTransform: 'uppercase' }}
-            onClick={() => setStatusFilter(st)}
+            onClick={() => {
+              setStatusFilter(st);
+              setPage(1);
+            }}
           >
             {st || 'All'}
           </button>
@@ -179,6 +190,30 @@ export function AdminOrdersPage() {
               </table>
             </div>
           )}
+
+          {pagination.total_pages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </button>
+              <span className="eyebrow">
+                Page {pagination.page} of {pagination.total_pages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={page >= pagination.total_pages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
 
         <aside className="panel" style={{ display: 'grid', gap: 16 }}>
@@ -218,11 +253,18 @@ export function AdminOrdersPage() {
               </div>
 
               <form onSubmit={handleUpdateOrder} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'grid', gap: 12 }}>
+                {['cancelled', 'refunded'].includes(selectedOrder.status) && (
+                  <div className="alert" style={{ fontSize: 12 }}>
+                    Order status <strong>{selectedOrder.status}</strong> is final and locked to protect inventory counts.
+                  </div>
+                )}
+
                 <div className="field">
                   <label htmlFor="ord_status">Order Status</label>
                   <select
                     id="ord_status"
                     className="select"
+                    disabled={['cancelled', 'refunded'].includes(selectedOrder.status)}
                     value={formState.status}
                     onChange={(e) => setFormState({ ...formState, status: e.target.value })}
                   >

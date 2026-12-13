@@ -129,6 +129,12 @@ export function OrderLookupPage() {
         </div>
       </form>
 
+      {orderNumber && orderNumber !== 'lookup' && !user && !initialEmail && !order && !loading && !error && (
+        <div className="alert">
+          Enter the guest email address used when placing <strong>{orderNumber}</strong> above to view its status and items.
+        </div>
+      )}
+
       {error && <div className="alert alert-error">{error}</div>}
 
       {order && (

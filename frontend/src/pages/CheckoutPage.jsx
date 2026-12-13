@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useStore } from '../context/StoreContext';
-import { FREE_SHIPPING_THRESHOLD, SHIPPING_FLAT_RATE, formatPeso } from '../utils/currency';
+import { formatPeso } from '../utils/currency';
 
 const INITIAL_SHIPPING = {
   shipping_name: '',
@@ -23,7 +23,7 @@ const PAYMENT_LABELS = {
 };
 
 export function CheckoutPage() {
-  const { user, cart, refreshCart, showToast, confirm } = useStore();
+  const { user, authReady, cart, refreshCart, showToast, confirm, shippingConfig } = useStore();
   const navigate = useNavigate();
 
   const [addresses, setAddresses] = useState([]);
@@ -55,7 +55,9 @@ export function CheckoutPage() {
   }, [user]);
 
   const subtotal = parseFloat(cart?.subtotal || '0');
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : SHIPPING_FLAT_RATE;
+  const freeThreshold = Number(shippingConfig?.free_threshold ?? 3000);
+  const flatRate = Number(shippingConfig?.flat_rate ?? 150);
+  const shippingFee = subtotal >= freeThreshold || subtotal === 0 ? 0 : flatRate;
   const total = subtotal + shippingFee;
 
   const handleField = (field, value) => {
@@ -131,11 +133,46 @@ export function CheckoutPage() {
       const query = !user ? `?email=${encodeURIComponent(guestEmail.trim())}` : '';
       navigate(`/orders/${orderNumber}${query}`);
     } catch (err) {
+      if (err.status === 409) {
+        await refreshCart();
+      }
       setError(err.message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (!authReady) {
+    return (
+      <div className="container section">
+        <p className="eyebrow">Loading checkout...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="container section" style={{ maxWidth: 580 }}>
+        <div className="panel" style={{ display: 'grid', gap: 14 }}>
+          <div className="eyebrow">Account Required</div>
+          <h1 className="section-title" style={{ marginTop: 0 }}>
+            Sign in before checking out
+          </h1>
+          <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
+            Please sign in or create a C&amp;Y ClothingLine account to place your order and track it in your Order History.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+            <Link to="/account?redirect=/checkout" className="btn btn-sm">
+              Sign In / Create Account
+            </Link>
+            <Link to="/shop" className="btn btn-outline btn-sm">
+              Back to Shop
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (cart.items.length === 0) {
     return (

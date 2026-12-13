@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Minus, Plus } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useStore } from '../context/StoreContext';
@@ -8,7 +8,8 @@ import { formatPeso } from '../utils/currency';
 
 export function ProductDetailPage() {
   const { slug } = useParams();
-  const { addToCart, showToast } = useStore();
+  const navigate = useNavigate();
+  const { user, addToCart, showToast, confirm } = useStore();
 
   const [product, setProduct] = useState(null);
   const [selectedColor, setSelectedColor] = useState('');
@@ -91,6 +92,20 @@ export function ProductDetailPage() {
 
   const handleAdd = async () => {
     if (!selectedVariant) return;
+    if (!user) {
+      const goSignIn = await confirm({
+        eyebrow: 'Account Required',
+        title: 'Sign in to add to your bag',
+        message: 'Please sign in or create an account before adding garments to your bag or checking out.',
+        confirmLabel: 'Sign In / Register',
+        cancelLabel: 'Keep Browsing',
+      });
+      if (goSignIn) {
+        navigate(`/account?redirect=${encodeURIComponent(`/products/${slug}`)}`);
+      }
+      return;
+    }
+
     setSubmitting(true);
     try {
       await addToCart(selectedVariant.id, quantity);
@@ -189,55 +204,61 @@ export function ProductDetailPage() {
             <p className="pdp-description">{product.description}</p>
           )}
 
-          {/* Color Selector */}
-          <div>
-            <div className="eyebrow" style={{ marginBottom: 10 }}>
-              Color: <strong style={{ color: 'var(--ink)' }}>{selectedColor}</strong>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {colors.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  className={`color-btn ${selectedColor === c.name ? 'active' : ''}`}
-                  onClick={() => handleColorSelect(c.name)}
-                >
-                  <span className="swatch-dot" style={{ backgroundColor: c.hex }} />
-                  <span>{c.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          {colors.length === 0 ? (
+            <div className="alert">No sizes or colors are currently available for this garment.</div>
+          ) : (
+            <>
+              {/* Color Selector */}
+              <div>
+                <div className="eyebrow" style={{ marginBottom: 10 }}>
+                  Color: <strong style={{ color: 'var(--ink)' }}>{selectedColor}</strong>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {colors.map((c) => (
+                    <button
+                      key={c.name}
+                      type="button"
+                      className={`color-btn ${selectedColor === c.name ? 'active' : ''}`}
+                      onClick={() => handleColorSelect(c.name)}
+                    >
+                      <span className="swatch-dot" style={{ backgroundColor: c.hex }} />
+                      <span>{c.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {/* Size Selector */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-              <span className="eyebrow">
-                Size: <strong style={{ color: 'var(--ink)' }}>{selectedVariant?.size || '—'}</strong>
-              </span>
-              {selectedVariant && (
-                <span className="eyebrow">SKU: {selectedVariant.sku}</span>
-              )}
-            </div>
-            <div className="size-grid">
-              {sizesForColor.map((v) => {
-                const oos = Number(v.stock_qty) <= 0;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    className={`size-btn ${selectedVariant?.id === v.id ? 'active' : ''} ${oos ? 'oos' : ''}`}
-                    onClick={() => {
-                      setSelectedSize(v.size);
-                      setQuantity(1);
-                    }}
-                  >
-                    {v.size}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {/* Size Selector */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <span className="eyebrow">
+                    Size: <strong style={{ color: 'var(--ink)' }}>{selectedVariant?.size || '—'}</strong>
+                  </span>
+                  {selectedVariant && (
+                    <span className="eyebrow">SKU: {selectedVariant.sku}</span>
+                  )}
+                </div>
+                <div className="size-grid">
+                  {sizesForColor.map((v) => {
+                    const oos = Number(v.stock_qty) <= 0;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        className={`size-btn ${selectedVariant?.id === v.id ? 'active' : ''} ${oos ? 'oos' : ''}`}
+                        onClick={() => {
+                          setSelectedSize(v.size);
+                          setQuantity(1);
+                        }}
+                      >
+                        {v.size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
 
           {/* Stock Indicator */}
           {selectedVariant && (

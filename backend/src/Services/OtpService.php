@@ -23,20 +23,32 @@ final class OtpService
     /**
      * Generates a 6-digit code, persists its hash, and emails it to the user's address.
      *
-     * @return array{delivery: 'smtp'|'log', expires_in_seconds: int}
+     * @return array{delivery: 'smtp'|'log'|'existing', expires_in_seconds: int}
      */
-    public function sendCode(int $userId, string $email, string $userName, string $purpose): array
-    {
+    public function sendCode(
+        int $userId,
+        string $email,
+        string $userName,
+        string $purpose,
+        bool $reuseIfRecent = false
+    ): array {
         $recentStmt = $this->pdo->prepare('
-            SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds
+            SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds,
+                   TIMESTAMPDIFF(SECOND, NOW(), expires_at) AS remaining_seconds
             FROM email_verification_codes
-            WHERE user_id = :user_id AND purpose = :purpose AND consumed_at IS NULL
+            WHERE user_id = :user_id AND purpose = :purpose AND consumed_at IS NULL AND expires_at > NOW()
             ORDER BY id DESC
             LIMIT 1
         ');
         $recentStmt->execute(['user_id' => $userId, 'purpose' => $purpose]);
         $recent = $recentStmt->fetch();
         if ($recent !== false && (int) $recent['age_seconds'] < self::RESEND_COOLDOWN_SECONDS) {
+            if ($reuseIfRecent) {
+                return [
+                    'delivery' => 'existing',
+                    'expires_in_seconds' => max(1, (int) $recent['remaining_seconds']),
+                ];
+            }
             $wait = self::RESEND_COOLDOWN_SECONDS - (int) $recent['age_seconds'];
             throw new ApiException("Please wait {$wait}s before requesting another code.", 429);
         }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, getAuthToken, setAuthToken } from '../api/client';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FLAT_RATE } from '../utils/currency';
 
 const StoreContext = createContext(null);
 
@@ -10,10 +11,22 @@ const EMPTY_CART = {
   subtotal: '0.00',
 };
 
+const DEFAULT_SHIPPING = {
+  flat_rate: SHIPPING_FLAT_RATE,
+  free_threshold: FREE_SHIPPING_THRESHOLD,
+};
+
 export function StoreProvider({ children }) {
+  const [theme, setTheme] = useState(() => {
+    if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark') {
+      return 'dark';
+    }
+    return 'light';
+  });
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [shippingConfig, setShippingConfig] = useState(DEFAULT_SHIPPING);
   const [cart, setCart] = useState(EMPTY_CART);
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState('');
@@ -45,6 +58,19 @@ export function StoreProvider({ children }) {
     window.__cyToastTimer = window.setTimeout(() => setToast(''), 3000);
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('cy_theme', next);
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
   const refreshCart = useCallback(async () => {
     try {
       const data = await apiRequest('/api/cart');
@@ -56,8 +82,17 @@ export function StoreProvider({ children }) {
 
   const bootstrap = useCallback(async () => {
     try {
-      const catData = await apiRequest('/api/categories');
+      const [catData, cfgData] = await Promise.all([
+        apiRequest('/api/categories'),
+        apiRequest('/api/storefront/config').catch(() => null),
+      ]);
       setCategories(catData.categories || []);
+      if (cfgData?.shipping) {
+        setShippingConfig({
+          flat_rate: Number(cfgData.shipping.flat_rate ?? SHIPPING_FLAT_RATE),
+          free_threshold: Number(cfgData.shipping.free_threshold ?? FREE_SHIPPING_THRESHOLD),
+        });
+      }
     } catch {
       setCategories([]);
     }
@@ -182,11 +217,14 @@ export function StoreProvider({ children }) {
         user,
         authReady,
         categories,
+        shippingConfig,
         cart,
         cartOpen,
         setCartOpen,
         toast,
         showToast,
+        theme,
+        toggleTheme,
         confirm,
         refreshCart,
         login,
