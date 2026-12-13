@@ -62,6 +62,10 @@ return [
         'user' => envValue('DB_USER', 'root'),
         'pass' => envValue('DB_PASS', ''),
         'charset' => 'utf8mb4',
+        'ssl_mode' => strtolower(envValue('DB_SSL_MODE', '')),
+        'ssl_ca' => envValue('DB_SSL_CA', ''),
+        'ssl_ca_pem' => envValue('DB_SSL_CA_PEM', ''),
+        'ssl_verify' => filter_var(envValue('DB_SSL_VERIFY', 'true'), FILTER_VALIDATE_BOOLEAN),
     ],
     'jwt' => [
         'secret' => envValue('JWT_SECRET', 'dev-change-this-secret-key-in-production'),
