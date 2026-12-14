@@ -80,12 +80,18 @@ final class AdminController
             SELECT
                 p.*,
                 c.name AS category_name,
-                COUNT(pv.id) AS variant_count,
-                COALESCE(SUM(pv.stock_qty), 0) AS total_stock
+                (
+                    SELECT COUNT(*)
+                    FROM product_variants pv
+                    WHERE pv.product_id = p.id
+                ) AS variant_count,
+                (
+                    SELECT COALESCE(SUM(pv.stock_qty), 0)
+                    FROM product_variants pv
+                    WHERE pv.product_id = p.id
+                ) AS total_stock
             FROM products p
             LEFT JOIN categories c ON c.id = p.category_id
-            LEFT JOIN product_variants pv ON pv.product_id = p.id
-            GROUP BY p.id
             ORDER BY p.created_at DESC, p.id DESC
         ');
         $products = $stmt->fetchAll();
@@ -734,12 +740,18 @@ final class AdminController
                 u.email_verified_at,
                 u.role,
                 u.created_at,
-                COUNT(o.id) AS order_count,
-                COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.total_amount ELSE 0 END), 0) AS total_spent
+                (
+                    SELECT COUNT(*)
+                    FROM orders o
+                    WHERE o.user_id = u.id
+                ) AS order_count,
+                (
+                    SELECT COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.total_amount ELSE 0 END), 0)
+                    FROM orders o
+                    WHERE o.user_id = u.id
+                ) AS total_spent
             FROM users u
-            LEFT JOIN orders o ON o.user_id = u.id
             $whereSql
-            GROUP BY u.id
             ORDER BY u.created_at DESC, u.id DESC
             LIMIT :limit OFFSET :offset
         ";
@@ -987,12 +999,18 @@ final class AdminController
                 u.email_verified_at,
                 u.role,
                 u.created_at,
-                COUNT(o.id) AS order_count,
-                COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.total_amount ELSE 0 END), 0) AS total_spent
+                (
+                    SELECT COUNT(*)
+                    FROM orders o
+                    WHERE o.user_id = u.id
+                ) AS order_count,
+                (
+                    SELECT COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled', 'refunded') THEN o.total_amount ELSE 0 END), 0)
+                    FROM orders o
+                    WHERE o.user_id = u.id
+                ) AS total_spent
             FROM users u
-            LEFT JOIN orders o ON o.user_id = u.id
             WHERE u.id = :id
-            GROUP BY u.id
             LIMIT 1
         ");
         $fetch->execute(['id' => $userId]);
