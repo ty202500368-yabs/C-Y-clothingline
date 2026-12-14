@@ -75,8 +75,14 @@ final class OtpService
         $insert->bindValue(':ttl', self::EXPIRY_MINUTES, PDO::PARAM_INT);
         $insert->execute();
 
-        $subject = 'Your C&Y ClothingLine Verification Code: ' . $code;
-        $actionLabel = $purpose === 'register' ? 'complete your registration' : 'sign in to your account';
+        $subject = $purpose === 'password_reset'
+            ? 'Reset Your C&Y ClothingLine Password — Code: ' . $code
+            : 'Your C&Y ClothingLine Verification Code: ' . $code;
+        $actionLabel = match ($purpose) {
+            'register' => 'complete your registration',
+            'password_reset' => 'reset your account password',
+            default => 'sign in to your account',
+        };
         $body = "Hi {$userName},\n\n"
             . "Use this 6-digit authentication code to {$actionLabel}:\n\n"
             . "    {$code}\n\n"

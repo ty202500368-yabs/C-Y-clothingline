@@ -20,7 +20,19 @@ const EMPTY_ADDRESS = {
 };
 
 export function AccountPage() {
-  const { user, login, register, loginWithGoogle, verifyEmailCode, resendEmailCode, logout, showToast, confirm } = useStore();
+  const {
+    user,
+    login,
+    register,
+    loginWithGoogle,
+    verifyEmailCode,
+    resendEmailCode,
+    requestPasswordReset,
+    confirmPasswordReset,
+    logout,
+    showToast,
+    confirm,
+  } = useStore();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -30,10 +42,13 @@ export function AccountPage() {
   const [mode, setMode] = useState('login');
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', phone: '' });
   const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
   const [otpChallenge, setOtpChallenge] = useState(null);
   const [otpCode, setOtpCode] = useState('');
+  const [resetChallenge, setResetChallenge] = useState(null);
+  const [resetForm, setResetForm] = useState({ code: '', password: '', passwordConfirmation: '' });
   const [resending, setResending] = useState(false);
 
   const [orders, setOrders] = useState([]);
@@ -50,6 +65,7 @@ export function AccountPage() {
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
+    setAuthSuccess('');
     setAuthLoading(true);
     try {
       const result =
@@ -64,6 +80,65 @@ export function AccountPage() {
       setAuthError(err.message);
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const handleRequestPasswordReset = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthSuccess('');
+    setAuthLoading(true);
+    try {
+      const result = await requestPasswordReset(authForm.email);
+      setResetChallenge(result);
+      setResetForm({ code: '', password: '', passwordConfirmation: '' });
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!resetChallenge) return;
+    setAuthError('');
+    if (resetForm.password !== resetForm.passwordConfirmation) {
+      setAuthError('New passwords do not match.');
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      await confirmPasswordReset(
+        resetChallenge.challenge_token,
+        resetForm.code,
+        resetForm.password,
+        resetForm.passwordConfirmation
+      );
+      setResetChallenge(null);
+      setResetForm({ code: '', password: '', passwordConfirmation: '' });
+      setMode('login');
+      setAuthForm((prev) => ({ ...prev, password: '' }));
+      setAuthSuccess('Password reset successfully. Sign in with your new password.');
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendResetOtp = async () => {
+    if (!resetChallenge) return;
+    setAuthError('');
+    setResending(true);
+    try {
+      const res = await resendEmailCode(resetChallenge.challenge_token);
+      setResetChallenge((prev) => (prev ? { ...prev, delivery: res.delivery } : prev));
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -239,6 +314,167 @@ export function AccountPage() {
       );
     }
 
+    if (resetChallenge) {
+      return (
+        <div className="container section" style={{ maxWidth: 540 }}>
+          <div className="panel" style={{ display: 'grid', gap: 18 }}>
+            <div>
+              <div className="eyebrow">Password Reset</div>
+              <h1 className="section-title" style={{ marginTop: 4, fontSize: 24 }}>
+                Enter Code & New Password
+              </h1>
+              <p style={{ margin: '8px 0 0', color: 'var(--ink-muted)', fontSize: 14 }}>
+                We sent a 6-digit verification code to <strong>{resetChallenge.email}</strong>.
+              </p>
+              {resetChallenge.delivery === 'log' && (
+                <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--ink-muted)' }}>
+                  SMTP not configured yet — dev code saved to{' '}
+                  <span className="mono">backend/storage/mail.log</span>.
+                </p>
+              )}
+            </div>
+
+            {authError && <div className="alert alert-error">{authError}</div>}
+
+            <form onSubmit={handleResetPasswordSubmit} style={{ display: 'grid', gap: 14 }}>
+              <div className="field">
+                <label htmlFor="reset_otp_code">6-Digit Code</label>
+                <input
+                  id="reset_otp_code"
+                  className="input mono"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  placeholder="000000"
+                  style={{ textAlign: 'center', fontSize: 22, letterSpacing: '0.28em' }}
+                  value={resetForm.code}
+                  onChange={(e) =>
+                    setResetForm((prev) => ({
+                      ...prev,
+                      code: e.target.value.replace(/\D/g, '').slice(0, 6),
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="reset_new_password">New Password</label>
+                <PasswordInput
+                  id="reset_new_password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={resetForm.password}
+                  onChange={(e) =>
+                    setResetForm((prev) => ({ ...prev, password: e.target.value }))
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="reset_confirm_password">Confirm New Password</label>
+                <PasswordInput
+                  id="reset_confirm_password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={resetForm.passwordConfirmation}
+                  onChange={(e) =>
+                    setResetForm((prev) => ({ ...prev, passwordConfirmation: e.target.value }))
+                  }
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-full"
+                disabled={authLoading || resetForm.code.length !== 6}
+              >
+                {authLoading ? 'Resetting...' : 'Reset Password'}
+              </button>
+            </form>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ fontSize: 12, padding: 0 }}
+                disabled={resending}
+                onClick={handleResendResetOtp}
+              >
+                {resending ? 'Sending...' : 'Resend Code'}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ fontSize: 12, padding: 0, color: 'var(--ink-muted)' }}
+                onClick={() => {
+                  setResetChallenge(null);
+                  setMode('login');
+                  setAuthError('');
+                }}
+              >
+                Back to Sign In
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (mode === 'forgot') {
+      return (
+        <div className="container section" style={{ maxWidth: 540 }}>
+          <div className="panel" style={{ display: 'grid', gap: 18 }}>
+            <div>
+              <div className="eyebrow">Account Recovery</div>
+              <h1 className="section-title" style={{ marginTop: 4, fontSize: 24 }}>
+                Forgot Password
+              </h1>
+              <p style={{ margin: '8px 0 0', color: 'var(--ink-muted)', fontSize: 14 }}>
+                Enter the email address you used to sign up and we&apos;ll send a 6-digit reset code.
+              </p>
+            </div>
+
+            {authError && <div className="alert alert-error">{authError}</div>}
+
+            <form onSubmit={handleRequestPasswordReset} style={{ display: 'grid', gap: 14 }}>
+              <div className="field">
+                <label htmlFor="forgot_email">Email</label>
+                <input
+                  id="forgot_email"
+                  type="email"
+                  className="input"
+                  required
+                  value={authForm.email}
+                  onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                />
+              </div>
+
+              <button type="submit" className="btn btn-full" disabled={authLoading}>
+                {authLoading ? 'Sending...' : 'Send Reset Code'}
+              </button>
+            </form>
+
+            <div>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ fontSize: 12, padding: 0, color: 'var(--ink-muted)' }}
+                onClick={() => {
+                  setMode('login');
+                  setAuthError('');
+                }}
+              >
+                Back to Sign In
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="container section" style={{ maxWidth: 540 }}>
         <div className="panel" style={{ display: 'grid', gap: 20 }}>
@@ -250,6 +486,7 @@ export function AccountPage() {
               onClick={() => {
                 setMode('login');
                 setAuthError('');
+                setAuthSuccess('');
               }}
             >
               Sign In
@@ -261,6 +498,7 @@ export function AccountPage() {
               onClick={() => {
                 setMode('register');
                 setAuthError('');
+                setAuthSuccess('');
               }}
             >
               Create Account
@@ -273,6 +511,7 @@ export function AccountPage() {
             </div>
           )}
 
+          {authSuccess && <div className="alert alert-success">{authSuccess}</div>}
           {authError && <div className="alert alert-error">{authError}</div>}
 
           <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 14 }}>
@@ -313,7 +552,23 @@ export function AccountPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="auth_password">Password</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label htmlFor="auth_password">Password</label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ fontSize: 12, padding: 0, color: 'var(--ink-muted)' }}
+                    onClick={() => {
+                      setMode('forgot');
+                      setAuthError('');
+                      setAuthSuccess('');
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <PasswordInput
                 id="auth_password"
                 required

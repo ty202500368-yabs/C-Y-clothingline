@@ -129,6 +129,8 @@ try {
     $router->post('/api/auth/google', static fn (Request $r) => $authController->googleLogin($r));
     $router->post('/api/auth/verify-code', static fn (Request $r) => $authController->verifyCode($r));
     $router->post('/api/auth/resend-code', static fn (Request $r) => $authController->resendCode($r));
+    $router->post('/api/auth/forgot-password', static fn (Request $r) => $authController->forgotPassword($r));
+    $router->post('/api/auth/reset-password', static fn (Request $r) => $authController->resetPassword($r));
     $router->get('/api/auth/me', static fn (Request $r) => $authController->me($r));
 
     // Storefront Catalog & Settings

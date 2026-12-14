@@ -178,6 +178,27 @@ export function StoreProvider({ children }) {
     return data;
   };
 
+  const requestPasswordReset = async (email) => {
+    return apiRequest('/api/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+    });
+  };
+
+  const confirmPasswordReset = async (challengeToken, code, password, passwordConfirmation) => {
+    const data = await apiRequest('/api/auth/reset-password', {
+      method: 'POST',
+      body: {
+        challenge_token: challengeToken,
+        code,
+        password,
+        password_confirmation: passwordConfirmation,
+      },
+    });
+    showToast('Password updated. You can now sign in.');
+    return data;
+  };
+
   const logout = async () => {
     setAuthToken(null);
     setUser(null);
@@ -232,6 +253,8 @@ export function StoreProvider({ children }) {
         loginWithGoogle,
         verifyEmailCode,
         resendEmailCode,
+        requestPasswordReset,
+        confirmPasswordReset,
         logout,
         addToCart,
         updateCartItem,

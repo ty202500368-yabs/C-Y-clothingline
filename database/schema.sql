@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS email_verification_codes (
     user_id BIGINT UNSIGNED NOT NULL,
     email VARCHAR(191) NOT NULL,
     code_hash CHAR(64) NOT NULL,
-    purpose ENUM('register', 'login_otp') NOT NULL DEFAULT 'login_otp',
+    purpose ENUM('register', 'login_otp', 'password_reset') NOT NULL DEFAULT 'login_otp',
     attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     expires_at DATETIME NOT NULL,
     consumed_at DATETIME NULL,

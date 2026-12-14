@@ -215,7 +215,7 @@ final class AuthController
     public function resendCode(Request $request): void
     {
         $challengeToken = trim((string) ($request->body['challenge_token'] ?? ''));
-        $claims = $this->decodeChallengeToken($challengeToken);
+        $claims = $this->decodeChallengeToken($challengeToken, ['register', 'login_otp', 'password_reset']);
 
         $userId = (int) $claims['sub'];
         $purpose = (string) $claims['purpose'];
@@ -227,6 +227,87 @@ final class AuthController
             'delivery' => $otpMeta['delivery'],
             'expires_in_seconds' => $otpMeta['expires_in_seconds'],
         ], 'A new authentication code was sent to your email.');
+    }
+
+    public function forgotPassword(Request $request): void
+    {
+        $email = strtolower(trim((string) ($request->body['email'] ?? '')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ApiException('Please enter a valid email address.', 422, [
+                'email' => 'Valid email is required.',
+            ]);
+        }
+
+        $stmt = $this->pdo->prepare('
+            SELECT id, name, email
+            FROM users
+            WHERE email = :email
+            LIMIT 1
+        ');
+        $stmt->execute(['email' => $email]);
+        $userRow = $stmt->fetch();
+
+        if ($userRow === false) {
+            throw new ApiException('No account found with that email address.', 404);
+        }
+
+        $userId = (int) $userRow['id'];
+        $otpMeta = $this->otpService->sendCode(
+            $userId,
+            (string) $userRow['email'],
+            (string) $userRow['name'],
+            'password_reset',
+            true
+        );
+
+        Response::ok([
+            'challenge_token' => $this->issueChallengeToken($userId, (string) $userRow['email'], 'password_reset'),
+            'email' => (string) $userRow['email'],
+            'purpose' => 'password_reset',
+            'delivery' => $otpMeta['delivery'],
+            'expires_in_seconds' => $otpMeta['expires_in_seconds'],
+        ], 'Password reset code sent to your email.');
+    }
+
+    public function resetPassword(Request $request): void
+    {
+        $challengeToken = trim((string) ($request->body['challenge_token'] ?? ''));
+        $code = (string) ($request->body['code'] ?? '');
+        $password = (string) ($request->body['password'] ?? '');
+        $hasConfirmation = array_key_exists('password_confirmation', $request->body);
+        $passwordConfirmation = (string) ($request->body['password_confirmation'] ?? '');
+
+        $claims = $this->decodeChallengeToken($challengeToken, ['password_reset']);
+        $userId = (int) $claims['sub'];
+
+        $errors = [];
+        if (strlen($password) < 8) {
+            $errors['password'] = 'New password must be at least 8 characters.';
+        }
+        if ($hasConfirmation && $password !== $passwordConfirmation) {
+            $errors['password_confirmation'] = 'Passwords do not match.';
+        }
+        if ($errors !== []) {
+            throw new ApiException(reset($errors), 422, $errors);
+        }
+
+        $this->otpService->verifyCode($userId, 'password_reset', $code);
+
+        $hash = password_hash($password, PASSWORD_BCRYPT);
+        $upd = $this->pdo->prepare('
+            UPDATE users
+            SET password_hash = :hash,
+                email_verified_at = COALESCE(email_verified_at, NOW())
+            WHERE id = :id
+        ');
+        $upd->execute([
+            'hash' => $hash,
+            'id' => $userId,
+        ]);
+
+        Response::ok([
+            'reset' => true,
+        ], 'Password reset successfully. You can now sign in with your new password.');
     }
 
     public function me(Request $request): void
@@ -297,10 +378,13 @@ final class AuthController
     }
 
     /**
+     * @param array<int, string> $allowedPurposes
      * @return array<string, mixed>
      */
-    private function decodeChallengeToken(string $challengeToken): array
-    {
+    private function decodeChallengeToken(
+        string $challengeToken,
+        array $allowedPurposes = ['register', 'login_otp']
+    ): array {
         if ($challengeToken === '') {
             throw new ApiException('Verification session token is required.', 422);
         }
@@ -310,9 +394,9 @@ final class AuthController
             $claims === null ||
             ($claims['typ'] ?? '') !== 'otp_challenge' ||
             empty($claims['sub']) ||
-            !in_array((string) ($claims['purpose'] ?? ''), ['register', 'login_otp'], true)
+            !in_array((string) ($claims['purpose'] ?? ''), $allowedPurposes, true)
         ) {
-            throw new ApiException('Verification session expired or invalid. Please sign in again.', 401);
+            throw new ApiException('Verification session expired or invalid. Please try again.', 401);
         }
 
         return $claims;
